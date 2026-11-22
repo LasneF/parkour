@@ -57,7 +57,7 @@ test('calculates shares from known-mention counts and rejects incomplete distrib
     assert.equal(app.mentionsAtOrBelow({ ...item, mention_counts: { sans: 0, ab: 0, b: 0, tb: 0, tb_fel: 0 } }, 'tb_fel'), null);
 });
 
-test('with Bien, 100% excludes even one higher mention and 10% targets 90% strictly above', () => {
+test('with Bien, the filter uses an inclusive minimum and zero selects only strictly higher mentions', () => {
     const app = createApp();
     app.bac = 'pro';
     app.mention = 'b';
@@ -69,15 +69,17 @@ test('with Bien, 100% excludes even one higher mention and 10% targets 90% stric
             mention_counts: { sans: 250, ab: 0, b: 0, tb: 0, tb_fel: 1 } },
         { ...formation('Santé C', 0, 20), mention_counts: { sans: 0, ab: 1, b: 1, tb: 12, tb_fel: 6 } },
     ];
-    const names = () => Array.from(app.filteredResults, item => item.filiere);
+    const names = () => Array.from(app.filteredResults, item => item.filiere).sort();
     app.findFormations();
     app.targetMentionShare = 100;
     assert.deepEqual(names(), ['Santé A']);
     app.targetMentionShare = 10;
-    assert.deepEqual(names(), ['Santé C']);
+    assert.deepEqual(names(), ['Santé A', 'Santé B', 'Santé C']);
+    app.targetMentionShare = 0;
+    assert.deepEqual(names(), []);
 });
 
-test('filters sorted results by the target share, with exact endpoints and no missing data', () => {
+test('includes every share at or above the target without rounding and excludes missing data', () => {
     const app = createApp();
     app.bac = 'pro';
     app.mention = 'ab';
@@ -91,18 +93,41 @@ test('filters sorted results by the target share, with exact endpoints and no mi
         formation('Santé F', 0, 20),
         formation('Santé G', null, 20),
         formation('Santé H', 90, 20, 9),
+        formation('Santé I', 94, 20),
+        formation('Santé J', 93.9, 20),
     ];
-    const names = () => Array.from(app.filteredResults, item => item.filiere);
+    const names = () => Array.from(app.filteredResults, item => item.filiere).sort();
     app.findFormations();
-    assert.deepEqual(names(), ['Santé A', 'Santé B']);
+    assert.deepEqual(names(), ['Santé B', 'Santé D', 'Santé E', 'Santé I', 'Santé J']);
     app.targetMentionShare = 10;
-    assert.deepEqual(names(), ['Santé C']);
+    assert.deepEqual(names(), ['Santé A', 'Santé B', 'Santé C', 'Santé D', 'Santé E', 'Santé I', 'Santé J']);
+    app.targetMentionShare = 94;
+    assert.deepEqual(names(), ['Santé D', 'Santé E', 'Santé I']);
     app.targetMentionShare = 100;
     assert.deepEqual(names(), ['Santé D']);
     app.targetMentionShare = 0;
     assert.deepEqual(names(), ['Santé F']);
     app.filterByMentionShare = false;
-    assert.equal(names().length, 8);
+    assert.equal(names().length, 10);
+});
+
+test('counts formations with historical admits of the selected bac and those matching the level filter', () => {
+    const app = createApp();
+    app.bac = 'pro';
+    app.mention = 'ab';
+    app.interests = ['Santé'];
+    app.formations = [
+        formation('Santé A', 60, 25),
+        formation('Santé B', 100, 0),
+        formation('Santé C', 100, 40),
+        formation('Santé D', null, 20),
+        formation('Santé E', 90, null),
+    ];
+    app.findFormations();
+    assert.equal(app.bacFormationCount, 3);
+    assert.equal(app.bacLevelFormationCount, 1);
+    app.filterByMentionShare = false;
+    assert.equal(app.bacLevelFormationCount, 3);
 });
 
 test('formats candidate and admitted counts including zero', () => {

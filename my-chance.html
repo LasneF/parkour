@@ -128,14 +128,16 @@
                                 :aria-valuetext="formatPercent(targetMentionShare)" aria-describedby="mentionShareHelp"
                                 class="block h-11 w-full accent-indigo-600">
                             <p id="mentionShareHelp" class="text-xs leading-5 text-slate-600"
-                                x-text="targetMentionShare === 100
-                                    ? 'Aucun admis dont la mention est connue n’a une mention strictement supérieure à la vôtre.'
-                                    : 'Parmi les admis dont la mention est connue : ' + (targetMentionShare === 0 ? '' : 'environ ') + formatPercent(100 - targetMentionShare) + ' avec une mention strictement supérieure à la vôtre.'"></p>
+                                x-text="targetMentionShare === 0
+                                    ? 'À 0 %, seuls les résultats où tous les admis dont la mention est connue ont une mention strictement supérieure à la vôtre sont gardés.'
+                                    : 'Au moins ' + formatPercent(targetMentionShare) + ' des admis dont la mention est connue ont une mention égale ou inférieure à la vôtre (au plus ' + formatPercent(100 - targetMentionShare) + ' ont une mention supérieure)."></p>
                         </div>
                     </div>
+                    <p x-show="results.length > 0" class="mb-6 text-sm font-semibold text-slate-700" role="status"
+                        x-text="formatCount(bacLevelFormationCount) + ' / ' + formatCount(bacFormationCount) + ' formations de vos domaines avec des admis historiques de votre type de bac correspondent aux filtres actifs'"></p>
                     <div class="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
                         <p class="font-bold">À garder en tête</p>
-                        <p>Ces chiffres décrivent les admis des sessions précédentes, pas vos chances personnelles. Ils ne tiennent pas compte de votre dossier ni des critères de la formation. Une faible part ou une donnée absente ne vous empêche pas de candidater.</p>
+                        <p>Ces chiffres décrivent les admis des sessions précédentes, pas vos chances personnelles. Ils ne tiennent pas compte de votre dossier ni des critères de la formation. Le compteur « admis de votre type de bac » décrit uniquement les admissions historiques et ne confirme pas l'éligibilité officielle. Une faible part ou une donnée absente ne vous empêche pas de candidater.</p>
                     </div>
                     <p x-show="results.length === 0" class="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">Aucune formation ne correspond à ces mots-clés. Essayez des termes plus courts ou d'autres domaines.</p>
                     <p x-show="results.length > 0 && filteredResults.length === 0" class="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">Aucune formation ne correspond à ce pourcentage cible. Ajustez le curseur ou désactivez le filtre.</p>
@@ -193,7 +195,7 @@
                     <details class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 text-sm leading-6 text-slate-600">
                         <summary class="cursor-pointer font-bold text-slate-800">Comment sont proposées ces formations ?</summary>
                         <p class="mt-3">Les mots-clés sont recherchés dans le nom et la catégorie des formations : un seul domaine correspondant suffit. Par défaut, le tri utilise la moyenne des parts liées à votre mention et à votre type de bac ; seule celle des mentions est affichée. Vous pouvez aussi trier par rang ou par taux d’accès. Les données indisponibles restent en fin de liste.</p>
-                        <p class="mt-2">La part des mentions est calculée à partir des effectifs des admis néo-bacheliers dont la mention est connue. « Sans mention » est inclus. Le curseur cible cette part au point de pourcentage près, sauf aux extrémités 0 % et 100 %, qui doivent correspondre exactement. Cette part et le taux d'accès sont indisponibles pour moins de 10 admis au total. N/D signifie donnée indisponible.</p>
+                        <p class="mt-2">La part des mentions est calculée à partir des effectifs des admis néo-bacheliers dont la mention est connue. « Sans mention » est inclus. Le filtre garde les formations où cette part atteint au moins le seuil choisi ; à 0 %, il garde uniquement celles où tous les admis connus ont une mention strictement supérieure à la vôtre. Cette part et le taux d'accès sont indisponibles pour moins de 10 admis au total. N/D signifie donnée indisponible.</p>
                         <p class="mt-2">Le classement Explorer est le rang global par mentions. Il ne change pas selon votre profil. NA indique moins de 10 admis ; N/D indique que le rang n'a pas pu être calculé.</p>
                         <p class="mt-2">Le taux d'accès est global et ne correspond pas à une probabilité personnelle. Consultez la fiche officielle pour les attendus et les critères de chaque formation.</p>
                     </details>
@@ -206,7 +208,7 @@
         function myChance() {
             return {
                 ...formationDetails(),
-                mentionShareExplanation: 'Part des admis néo-bacheliers dont la mention est connue et qui ont eu votre mention ou moins. Ce n’est pas une probabilité d’admission.',
+                mentionShareExplanation: 'Part des admis néo-bacheliers dont la mention est connue et qui ont eu votre mention ou moins. Le filtre garde les formations au-dessus du seuil choisi ; à 0 %, il ne garde que celles où tous les admis connus ont une mention supérieure à la vôtre. Ce n’est pas une probabilité d’admission.',
                 loading: true, error: '', formations: [], bac: '', mention: '', interestInput: '',
                 interests: [], suggestions: [
                     'Informatique', 'Ingénieur', 'Commerce', 'Santé', 'Droit', 'Arts', 'Sciences',
@@ -282,13 +284,25 @@
                 },
                 get filteredResults() {
                     if (!this.filterByMentionShare) return this.results;
-                    const target = this.targetMentionShare;
-                    return this.results.filter(item => {
-                        const share = this.mentionsAtOrBelow(item, this.searchedMention);
-                        if (share == null) return false;
-                        if (target === 0 || target === 100) return share === target;
-                        return Math.round(share) === target;
-                    });
+                    return this.results.filter(item => this.matchesMentionShare(item));
+                },
+                matchesMentionShare(item) {
+                    const share = this.mentionsAtOrBelow(item, this.searchedMention);
+                    if (share == null) return false;
+                    return this.targetMentionShare === 0 ? share === 0 : share >= this.targetMentionShare;
+                },
+                hasHistoricalBacAdmits(item) {
+                    const share = item.bacs?.[this.searchedBac];
+                    return typeof share === 'number' && Number.isFinite(share) && share > 0 && share <= 100;
+                },
+                get bacFormationCount() {
+                    return this.results.filter(item => this.hasHistoricalBacAdmits(item)).length;
+                },
+                get bacLevelFormationCount() {
+                    return this.results.filter(item =>
+                        this.hasHistoricalBacAdmits(item)
+                        && (!this.filterByMentionShare || this.matchesMentionShare(item))
+                    ).length;
                 },
                 accessRate(item) {
                     const value = this.accessRateValue(item);
