@@ -24,6 +24,8 @@ La page [my-chance.html](./my-chance.html), accessible depuis l'accueil, demande
 
 Chaque carte affiche le nombre total de candidats et d'admis, le taux d'accès global et la part des admis néo-bacheliers ayant la mention cible ou une mention inférieure, y compris les personnes sans mention. La somme est plafonnée à 100 % pour tenir compte des arrondis. Si une part nécessaire au calcul manque, ou s'il y a moins de 10 admis au total, la part cumulée est indiquée N/D. Le taux d'accès est également indiqué N/D sous ce seuil ; les effectifs disponibles restent affichés.
 
+Chaque carte reprend aussi le **classement par mentions d'Explorer** (rang global et score sur 100 quand ils sont disponibles). Ce classement est indépendant du profil saisi et ne change pas le tri de My Chance. Le lien **Détails** ouvre la fiche de la formation dans Explorer, dans un nouvel onglet, pour conserver les résultats de My Chance. Le lien **Fiche Parcoursup** reste distinct et mène à la fiche officielle lorsqu'elle est disponible.
+
 Les résultats ayant les deux parts disponibles sont triés par ordre décroissant de la moyenne entre la part cumulée des mentions et la part des néo-bacheliers admis du type de bac choisi. Cette dernière n'est pas affichée et ne filtre pas les résultats. Les résultats sans score suivent par ordre alphabétique. Ces statistiques historiques ne mesurent pas les chances d'admission individuelles et ne décrivent pas le croisement entre type de bac et mention. Les réponses restent dans le navigateur.
 
 ## Traitement des données

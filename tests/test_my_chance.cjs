@@ -64,6 +64,13 @@ test('formats candidate and admitted counts including zero', () => {
     assert.equal(app.formatCount(null), 'N/D');
 });
 
+test('shows the Explorer rank and distinguishes small cohorts from missing ranks', () => {
+    const app = createApp();
+    assert.equal(app.formatRank({ rang_mentions: 42, admis: 20, threshold_size: 10 }), '#42');
+    assert.equal(app.formatRank({ rang_mentions: null, admis: 9, threshold_size: 10 }), 'NA');
+    assert.equal(app.formatRank({ rang_mentions: null, admis: 10, threshold_size: 10 }), 'N/D');
+});
+
 test('maps the engineering interest to engineering and scientific preparatory courses', () => {
     const app = createApp();
     app.bac = 'pro';
