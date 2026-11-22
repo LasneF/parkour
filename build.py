@@ -86,6 +86,12 @@ BOURSIER_COLUMNS = (
 
 TAUX_ACCES_COLUMNS = ("Taux d’accès", "Taux d'accès")
 
+BAC_COLUMNS = {
+    "general": ("% d’admis néo bacheliers généraux", "% d'admis néo bacheliers généraux"),
+    "techno": ("% d’admis néo bacheliers technologiques", "% d'admis néo bacheliers technologiques"),
+    "pro": ("% d’admis néo bacheliers professionnels", "% d'admis néo bacheliers professionnels"),
+}
+
 
 def resolve_columns(fieldnames):
     if not fieldnames:
@@ -114,15 +120,20 @@ def resolve_columns(fieldnames):
         mention: next((name for name in aliases if name in fieldnames), None)
         for mention, aliases in MENTION_COLUMNS.items()
     }
+    columns["bacs"] = {
+        bac: next((name for name in aliases if name in fieldnames), None)
+        for bac, aliases in BAC_COLUMNS.items()
+    }
     return columns
 
 
 def clean_num(value, field, row_number, is_float=False):
     if value is None or not value.strip():
-        return 0.0 if is_float else 0
+        return None
 
     normalized = (
         value.replace("\xa0", "")
+        .replace("\u202f", "")
         .replace(" ", "")
         .replace(",", ".")
         .replace("%", "")
@@ -138,6 +149,10 @@ def clean_num(value, field, row_number, is_float=False):
     if not math.isfinite(number):
         raise ValueError(
             f"Valeur non finie dans la colonne « {field} », ligne {row_number} : {value!r}"
+        )
+    if not is_float and (number < 0 or not number.is_integer()):
+        raise ValueError(
+            f"Effectif invalide dans la colonne « {field} », ligne {row_number} : {value!r}"
         )
     return number if is_float else int(number)
 
@@ -237,6 +252,13 @@ def process_parcoursup():
                     clean_num(value, column or mention, row_number, is_float=True)
                     if value else None
                 )
+            bacs = {}
+            for bac, column in columns["bacs"].items():
+                value = first_non_empty(row, column) if column else ""
+                bacs[bac] = (
+                    clean_num(value, column or bac, row_number, is_float=True)
+                    if value else None
+                )
             data.append(
                 {
                     "row_id": row_number - 2,
@@ -270,6 +292,7 @@ def process_parcoursup():
                         is_float=True,
                     ),
                     "mentions": mentions,
+                    "bacs": bacs,
                 }
             )
 
@@ -278,7 +301,7 @@ def process_parcoursup():
     if not data:
         raise ValueError("Aucune formation extraite du CSV.")
 
-    total_cap = sum(item["cap"] for item in data)
+    total_cap = sum(item["cap"] for item in data if item["cap"] is not None)
     print(f"Somme totale des capacités d'accueil : {total_cap}")
     if total_cap < 1000:
         raise ValueError(

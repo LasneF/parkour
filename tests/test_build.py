@@ -25,29 +25,44 @@ class FormationDetailsTests(unittest.TestCase):
                     "Taux d’accès",
                     "Effectif total des candidats classés par l’établissement en phase principale",
                     "Effectif total des candidats ayant reçu une proposition d’admission de la part de l’établissement",
+                    "% d’admis néo bacheliers généraux",
+                    "% d’admis néo bacheliers technologiques",
+                    "% d’admis néo bacheliers professionnels",
+                    "% d’admis néo bacheliers boursiers",
                 ])
-                writer.writerow(["Lycée A", "Paris", "Paris", "BTS", 1000, 1300, 2025, 720, link, "28,5", 900, 850])
-                writer.writerow(["Lycée B", "Lyon", "Lyon", "BTS", 15, 40, 2025, 0, "", "0", 0, 0])
-                writer.writerow(["Lycée C", "Nice", "Nice", "BTS", 20, "", "", "", "https://parcoursup.fr.example.org", "", "", ""])
+                writer.writerow(["Lycée A", "Paris", "Paris", "BTS", 1000, 1300, 2025, 720, link, "28,5", 900, 850, "40,5", 50, 0, "12,5"])
+                writer.writerow(["Lycée B", "Lyon", "Lyon", "BTS", 0, 40, 2025, 0, "", "0", 0, 0, "", "", "", "0"])
+                writer.writerow(["Lycée C", "Nice", "Nice", "BTS", "", "", "", "", "https://parcoursup.fr.example.org", "", "", "", "", "", "", ""])
             with patch.object(build, "CSV_FILE", source), patch.object(build, "JSON_OUTPUT", output):
                 build.process_parcoursup()
             rows = json.loads(output.read_text(encoding="utf-8"))
 
         self.assertEqual(
             [(row["admis"], row["cap"], row["session"], row["lien_parcoursup"]) for row in rows],
-            [(720, 1000, "2025", link), (0, 15, "2025", ""), (None, 20, "", "")],
+            [(720, 1000, "2025", link), (0, 0, "2025", ""), (None, None, "", "")],
         )
         self.assertEqual([row["voeux"] for row in rows], [1300, 40, None])
         self.assertEqual([row["taux_acces"] for row in rows], [28.5, 0, None])
         self.assertEqual([row["classes"] for row in rows], [900, 0, None])
         self.assertEqual([row["propositions"] for row in rows], [850, 0, None])
         self.assertEqual([row["threshold_size"] for row in rows], [10, 10, 10])
+        self.assertEqual(rows[0]["bacs"], {"general": 40.5, "techno": 50, "pro": 0})
+        self.assertEqual(rows[1]["bacs"], {"general": None, "techno": None, "pro": None})
+        self.assertEqual([row["boursiers"] for row in rows], [12.5, 0, None])
+
+    def test_counts_reject_invalid_values_instead_of_truncating(self):
+        self.assertEqual(build.clean_num("1\u202f200", "cap", 2), 1200)
+        for value in ("2,9", "-1"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "Effectif invalide.*cap.*ligne 2"):
+                    build.clean_num(value, "cap", 2)
 
     def test_choice_counts_are_optional_when_columns_are_absent(self):
         fields = [aliases[0] for aliases in build.COLUMN_ALIASES.values()]
         columns = build.resolve_columns(fields)
         self.assertIsNone(columns["classes"])
         self.assertIsNone(columns["propositions"])
+        self.assertEqual(columns["bacs"], {"general": None, "techno": None, "pro": None})
 
 
 class MentionRankingTests(unittest.TestCase):

@@ -18,12 +18,20 @@ Version en ligne : https://lasnef.github.io/parkour/
 
 La page [index.html](./index.html) charge `data.json` depuis le même dossier. Les filtres, le tri et la comparaison s'exécutent dans le navigateur, sans API ni base de données côté serveur. Alpine.js gère les interactions, Chart.js affiche l'histogramme et Tailwind CSS gère la mise en forme. Ces trois bibliothèques sont chargées depuis des CDN : même avec le serveur local, la page nécessite un accès à Internet pour les récupérer.
 
+## My Chance
+
+La page [my-chance.html](./my-chance.html), accessible depuis l'accueil, demande un type de bac, une mention cible et au moins un domaine d'intérêt. Elle propose 20 domaines, accepte des mots-clés personnalisés et affiche 12 résultats à la fois. La recherche ignore les accents et retient une formation si son intitulé ou sa catégorie correspond à au moins un terme. **Ingénieur** retrouve aussi les prépas scientifiques, par exemple MPSI, MP2I, PCSI et PTSI, et des licences comme MPCI.
+
+Chaque carte affiche le nombre total de candidats et d'admis, le taux d'accès global et la part des admis néo-bacheliers ayant la mention cible ou une mention inférieure, y compris les personnes sans mention. La somme est plafonnée à 100 % pour tenir compte des arrondis. Si une part nécessaire au calcul manque, ou s'il y a moins de 10 admis au total, la part cumulée est indiquée N/D. Le taux d'accès est également indiqué N/D sous ce seuil ; les effectifs disponibles restent affichés.
+
+Les résultats ayant les deux parts disponibles sont triés par ordre décroissant de la moyenne entre la part cumulée des mentions et la part des néo-bacheliers admis du type de bac choisi. Cette dernière n'est pas affichée et ne filtre pas les résultats. Les résultats sans score suivent par ordre alphabétique. Ces statistiques historiques ne mesurent pas les chances d'admission individuelles et ne décrivent pas le croisement entre type de bac et mention. Les réponses restent dans le navigateur.
+
 ## Traitement des données
 
 1. [build.py](./build.py) lit [fr-esr-parcoursup.csv](./fr-esr-parcoursup.csv) en UTF-8, avec `;` comme séparateur, et identifie les colonnes utilisées à partir de leurs intitulés.
-2. Le script nettoie les valeurs numériques (espaces, virgules décimales, signes `%`) et extrait les champs utiles au site : identifiants, établissement, commune, académie, intitulé détaillé, catégorie de filière, capacité, effectifs des candidats, classés en phase principale, candidats ayant reçu une proposition et admis, taux d'accès, session, lien officiel Parcoursup, part des néo-bacheliers boursiers et répartition des mentions. L'effectif des candidats est exporté dans `voeux`. Pour le filtre par filière, le script utilise le second en-tête `Filière de formation`, qui correspond aux catégories regroupées.
+2. Le script nettoie les valeurs numériques (espaces, virgules décimales, signes `%`) et extrait les champs utiles au site : identifiants, établissement, commune, académie, intitulé détaillé, catégorie de filière, capacité, effectifs des candidats, classés en phase principale, candidats ayant reçu une proposition et admis, taux d'accès, session, lien officiel Parcoursup, part des néo-bacheliers boursiers et répartitions des mentions et des types de bac. L'effectif des candidats est exporté dans `voeux`. Pour le filtre par filière, le script utilise le second en-tête `Filière de formation`, qui correspond aux catégories regroupées.
 3. Le script calcule `score_mentions` et `rang_mentions`, et exporte le seuil `THRESHOLD_SIZE` pour l'affichage des indicateurs. Il vérifie qu'au moins une formation a été extraite et que la capacité totale est d'au moins 1 000 places, puis écrit le fichier généré `data.json`. Le CSV d'origine n'est pas modifié ; le JSON est régénéré à chaque build et n'est pas suivi par Git.
-4. Le navigateur calcule le nombre de candidats par place à partir de `voeux` et `cap` ; il trie sur la valeur non arrondie. Dans le CSV, une capacité absente est exportée comme zéro et produit donc NA.
+4. Le navigateur calcule le nombre de candidats par place à partir de `voeux` et `cap` ; il trie sur la valeur non arrondie. Une capacité ou une part de boursiers absente est conservée comme `null` dans le JSON et affichée N/D ; une valeur explicitement égale à zéro reste distincte.
 
 ### Classement par mentions
 
@@ -37,7 +45,7 @@ Le taux d'accès n'intervient pas dans la formule. Ce score décrit le profil de
 
 ## Lancer en local
 
-Python 3.10 ou plus récent est nécessaire. Aucune dépendance Python externe n'est requise.
+Python 3.10 ou plus récent est nécessaire. Aucune dépendance Python externe n'est requise. Node.js 22 est utilisé en CI pour les tests JavaScript, mais n'est pas nécessaire pour servir le site.
 
 Depuis la racine du dépôt, générer les données puis démarrer le serveur :
 
@@ -48,22 +56,24 @@ python -m http.server 8000
 
 Ouvrir ensuite http://localhost:8000. Garder le serveur en cours d'exécution pendant la navigation et l'arrêter avec `Ctrl+C`.
 
-Ne pas ouvrir `index.html` directement avec `file://` : le navigateur bloque alors le chargement de `data.json`.
+Ne pas ouvrir les pages directement avec `file://` : le navigateur bloque alors le chargement de `data.json`.
 
 ## Pipeline GitHub Actions et déploiement
 
-Le workflow [deploy.yml](./.github/workflows/deploy.yml) se déclenche sur les pull requests qui ciblent `main` et les pushs sur `main`. Il tourne sur Ubuntu avec Python 3.10 :
+Le workflow [deploy.yml](./.github/workflows/deploy.yml) se déclenche sur les pull requests qui ciblent `main` et les pushs sur `main`. Il tourne sur Ubuntu avec Python 3.10 et Node.js 22 :
 
-1. Lance les tests Python avec `python -m unittest discover -s tests`.
+1. Lance les tests Python avec `python -m unittest discover -s tests` et les tests JavaScript de My Chance avec `node --test tests/test_my_chance.cjs`.
 2. Exécute `python build.py` et vérifie avec `python -m json.tool data.json` que le fichier généré est un JSON valide.
-3. Prépare le dossier `site/` avec seulement `index.html` et `data.json`.
-4. Sur un push sur `main` uniquement, configure GitHub Pages, téléverse le dossier `site/` comme artefact, puis le déploie si les étapes précédentes ont réussi. Une pull request valide le build sans publier le site.
+3. Prépare le dossier `site/` avec `index.html`, `my-chance.html` et `data.json`.
+4. Sur un push sur `main` uniquement, téléverse le dossier `site/` comme artefact. Un job distinct, seul à disposer des droits de publication, déploie ensuite cet artefact sur GitHub Pages. Une pull request valide le build sans publier le site.
 
 Dans les paramètres du dépôt (**Settings → Pages**), la source de publication doit être réglée sur **GitHub Actions**.
 
-## Améliorations possibles
+## Priorités de maintenance
 
-Les idées d'affichage et les évolutions techniques sont regroupées dans [AMELIORATIONS.md](./AMELIORATIONS.md).
+- Automatiser un test navigateur des parcours Explorer et My Chance pour compléter les tests de logique.
+- Figer les versions des bibliothèques chargées depuis les CDN, puis envisager de les servir avec le site.
+- Indiquer la taille de la cohorte néo-bachelière derrière les pourcentages pour faciliter leur interprétation.
 
 ## Annexe — Colonnes du CSV source
 
