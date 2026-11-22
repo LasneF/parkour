@@ -1,6 +1,7 @@
 function formationDetails() {
     return {
         selectedItem: null,
+        mentionShareExplanation: '',
         comparisonSearch: '',
         comparisonItem: null,
 
@@ -157,6 +158,19 @@ if (typeof document !== 'undefined') {
                     <span class="text-sky-700">● Formation comparée</span>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6 text-center">
+                <template x-if="mentionShareExplanation">
+                    <div class="rounded-xl border border-indigo-100 bg-indigo-50 p-3 sm:col-span-2">
+                        <div class="text-sm font-semibold text-indigo-700">Mes chances</div>
+                        <div class="text-lg font-bold text-indigo-900" x-text="formatPercent(mentionsAtOrBelow(selectedItem, searchedMention))"></div>
+                        <template x-if="comparisonItem">
+                            <div class="text-lg font-bold text-sky-700" x-text="formatPercent(mentionsAtOrBelow(comparisonItem, searchedMention))"></div>
+                        </template>
+                        <details class="text-xs text-slate-600">
+                            <summary aria-label="Comprendre le chiffre Mes chances" class="mx-auto grid h-6 w-6 cursor-pointer list-none place-items-center rounded-full border border-indigo-600 font-bold text-indigo-700">i</summary>
+                            <p class="mt-1" x-text="mentionShareExplanation"></p>
+                        </details>
+                    </div>
+                </template>
                     <div class="bg-slate-50 p-3 rounded-xl border sm:col-span-2">
                         <h3 class="text-sm font-bold text-slate-700 mb-3">Parcours de choix</h3>
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">

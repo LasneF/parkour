@@ -110,15 +110,19 @@
                         </div>
                     </div>
                     <div x-show="results.length > 0" class="mb-6 rounded-2xl border border-slate-200 bg-white p-4">
-                        <label class="flex items-center gap-2 text-sm font-semibold text-slate-700">
-                            <input type="checkbox" x-model="filterByMentionShare" @change="visibleCount = 12" class="h-5 w-5 accent-indigo-600">
-                            Filtrer par part d’admis à votre mention ou moins
-                        </label>
+                        <div class="flex items-center gap-2">
+                            <label class="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                                <input type="checkbox" x-model="filterByMentionShare" @change="visibleCount = 12" class="h-5 w-5 accent-indigo-600">
+                                <span><span class="sr-only">Activer le filtre </span>Mes chances</span>
+                            </label>
+                            <details class="text-xs text-slate-600">
+                                <summary aria-label="Comprendre le filtre Mes chances" class="grid h-6 w-6 cursor-pointer list-none place-items-center rounded-full border border-indigo-600 font-bold text-indigo-700">i</summary>
+                                <p class="absolute z-10 mt-1 max-w-[min(16rem,50vw)] rounded-lg border border-slate-200 bg-white p-3 shadow-md" x-text="mentionShareExplanation"></p>
+                            </details>
+                        </div>
                         <div x-show="filterByMentionShare" class="mt-3">
-                            <div class="flex flex-wrap items-baseline justify-between gap-x-2">
-                                <label for="mentionShare" class="text-sm font-semibold text-slate-700">Pourcentage cible</label>
-                                <span class="text-lg font-bold text-indigo-700" x-text="formatPercent(targetMentionShare)"></span>
-                            </div>
+                            <label for="mentionShare" class="sr-only">Mes chances</label>
+                            <p class="text-right text-lg font-bold text-indigo-700" x-text="formatPercent(targetMentionShare)"></p>
                             <input id="mentionShare" type="range" min="0" max="100" step="1" value="90"
                                 x-model.number="targetMentionShare" @input="visibleCount = 12"
                                 :aria-valuetext="formatPercent(targetMentionShare)" aria-describedby="mentionShareHelp"
@@ -154,7 +158,13 @@
                                 </div>
                                 <div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                                     <div class="rounded-xl bg-indigo-50 p-3">
-                                        <p class="text-xs font-semibold text-indigo-700" x-text="'Mention cible ou moins : ' + mentionLabels[searchedMention]"></p>
+                                        <div class="flex items-center gap-2 text-xs font-semibold text-indigo-700">
+                                            <span>Mes chances</span>
+                                            <details class="relative font-normal text-slate-600">
+                                                <summary aria-label="Comprendre le chiffre Mes chances" class="grid h-6 w-6 cursor-pointer list-none place-items-center rounded-full border border-indigo-600 font-bold text-indigo-700">i</summary>
+                                                <p class="absolute z-10 mt-1 w-[min(16rem,45vw)] rounded-lg border border-slate-200 bg-white p-3 shadow-md" x-text="mentionShareExplanation"></p>
+                                            </details>
+                                        </div>
                                         <p class="mt-1 text-xl font-bold text-indigo-950" x-text="formatPercent(mentionsAtOrBelow(item, searchedMention))"></p>
                                     </div>
                                     <div class="rounded-xl bg-sky-50 p-3">
@@ -171,7 +181,6 @@
                                     </div>
                                 </div>
                                 <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-                                    <p class="text-xs leading-5 text-slate-500">Part des mentions parmi les admis néo-bacheliers</p>
                                     <div class="flex flex-wrap items-center gap-x-4">
                                         <button type="button" @click="openModal(item)" class="inline-flex min-h-11 items-center rounded-lg bg-indigo-50 px-3 text-sm font-bold text-indigo-700 hover:bg-indigo-100">Détails<span class="sr-only" x-text="' : ' + item.filiere + ' — ' + item.etab"></span></button>
                                         <a x-show="item.lien_parcoursup" :href="item.lien_parcoursup" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center text-sm font-bold text-indigo-700 hover:underline">Fiche Parcoursup ↗<span class="sr-only"> (nouvel onglet)</span></a>
@@ -197,6 +206,7 @@
         function myChance() {
             return {
                 ...formationDetails(),
+                mentionShareExplanation: 'Part des admis néo-bacheliers dont la mention est connue et qui ont eu votre mention ou moins. Ce n’est pas une probabilité d’admission.',
                 loading: true, error: '', formations: [], bac: '', mention: '', interestInput: '',
                 interests: [], suggestions: [
                     'Informatique', 'Ingénieur', 'Commerce', 'Santé', 'Droit', 'Arts', 'Sciences',
