@@ -35,7 +35,7 @@ jobs:
           python build.py
           python -m json.tool data.json > /dev/null
           mkdir -p site
-          cp index.html my-chance.html data.json site/
+          cp index.html my-chance.html formation-details.js data.json site/
 
       - name: Upload artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

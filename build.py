@@ -78,6 +78,10 @@ MENTION_COLUMNS = {
 }
 
 MENTION_WEIGHTS = {"sans": 0, "ab": 1, "b": 2, "tb": 3, "tb_fel": 4}
+MENTION_COUNT_COLUMNS = {
+    mention: aliases[0].replace("% d’admis", "Dont effectif des admis", 1)
+    for mention, aliases in MENTION_COLUMNS.items()
+}
 
 BOURSIER_COLUMNS = (
     "% d’admis néo bacheliers boursiers",
@@ -119,6 +123,10 @@ def resolve_columns(fieldnames):
     columns["mentions"] = {
         mention: next((name for name in aliases if name in fieldnames), None)
         for mention, aliases in MENTION_COLUMNS.items()
+    }
+    columns["mention_counts"] = {
+        mention: name if name in fieldnames else None
+        for mention, name in MENTION_COUNT_COLUMNS.items()
     }
     columns["bacs"] = {
         bac: next((name for name in aliases if name in fieldnames), None)
@@ -252,6 +260,10 @@ def process_parcoursup():
                     clean_num(value, column or mention, row_number, is_float=True)
                     if value else None
                 )
+            mention_counts = {
+                mention: clean_num(row.get(column), column, row_number) if column else None
+                for mention, column in columns["mention_counts"].items()
+            }
             bacs = {}
             for bac, column in columns["bacs"].items():
                 value = first_non_empty(row, column) if column else ""
@@ -292,6 +304,7 @@ def process_parcoursup():
                         is_float=True,
                     ),
                     "mentions": mentions,
+                    "mention_counts": mention_counts,
                     "bacs": bacs,
                 }
             )

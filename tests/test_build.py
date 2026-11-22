@@ -29,9 +29,10 @@ class FormationDetailsTests(unittest.TestCase):
                     "% d’admis néo bacheliers technologiques",
                     "% d’admis néo bacheliers professionnels",
                     "% d’admis néo bacheliers boursiers",
+                    "Dont effectif des admis néo bacheliers avec mention Très Bien au bac",
                 ])
-                writer.writerow(["Lycée A", "Paris", "Paris", "BTS", 1000, 1300, 2025, 720, link, "28,5", 900, 850, "40,5", 50, 0, "12,5"])
-                writer.writerow(["Lycée B", "Lyon", "Lyon", "BTS", 0, 40, 2025, 0, "", "0", 0, 0, "", "", "", "0"])
+                writer.writerow(["Lycée A", "Paris", "Paris", "BTS", 1000, 1300, 2025, 720, link, "28,5", 900, 850, "40,5", 50, 0, "12,5", 1])
+                writer.writerow(["Lycée B", "Lyon", "Lyon", "BTS", 0, 40, 2025, 0, "", "0", 0, 0, "", "", "", "0", 0])
                 writer.writerow(["Lycée C", "Nice", "Nice", "BTS", "", "", "", "", "https://parcoursup.fr.example.org", "", "", "", "", "", "", ""])
             with patch.object(build, "CSV_FILE", source), patch.object(build, "JSON_OUTPUT", output):
                 build.process_parcoursup()
@@ -49,6 +50,7 @@ class FormationDetailsTests(unittest.TestCase):
         self.assertEqual(rows[0]["bacs"], {"general": 40.5, "techno": 50, "pro": 0})
         self.assertEqual(rows[1]["bacs"], {"general": None, "techno": None, "pro": None})
         self.assertEqual([row["boursiers"] for row in rows], [12.5, 0, None])
+        self.assertEqual([row["mention_counts"]["tb"] for row in rows], [1, 0, None])
 
     def test_counts_reject_invalid_values_instead_of_truncating(self):
         self.assertEqual(build.clean_num("1\u202f200", "cap", 2), 1200)

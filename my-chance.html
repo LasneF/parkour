@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Chance — Parcoursup Explorer</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script defer src="./formation-details.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <style>[x-cloak] { display: none !important; }</style>
 </head>
@@ -96,7 +98,35 @@
                         <div>
                             <p class="text-xs font-bold uppercase tracking-widest text-indigo-600">À découvrir</p>
                             <h2 class="mt-2 text-2xl font-bold tracking-tight text-slate-900">Vos pistes de formation</h2>
-                            <p class="mt-1 text-sm text-slate-500" x-text="results.length + ' formation' + (results.length > 1 ? 's' : '') + ' trouvée' + (results.length > 1 ? 's' : '')"></p>
+                            <p class="mt-1 text-sm text-slate-500" x-text="filteredResults.length + ' formation' + (filteredResults.length > 1 ? 's' : '') + ' trouvée' + (filteredResults.length > 1 ? 's' : '')"></p>
+                        </div>
+                        <div x-show="results.length > 0" class="w-full sm:w-auto">
+                            <label for="chanceSort" class="mb-1 block text-sm font-semibold text-slate-700">Trier par</label>
+                            <select id="chanceSort" :value="sortKey" @change="sortResults($event.target.value)" class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm">
+                                <option value="profile">Profil (par défaut)</option>
+                                <option value="rank">Rang Explorer (meilleur rang d’abord)</option>
+                                <option value="access">Taux d’accès (le plus élevé d’abord)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div x-show="results.length > 0" class="mb-6 rounded-2xl border border-slate-200 bg-white p-4">
+                        <label class="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                            <input type="checkbox" x-model="filterByMentionShare" @change="visibleCount = 12" class="h-5 w-5 accent-indigo-600">
+                            Filtrer par part d’admis à votre mention ou moins
+                        </label>
+                        <div x-show="filterByMentionShare" class="mt-3">
+                            <div class="flex flex-wrap items-baseline justify-between gap-x-2">
+                                <label for="mentionShare" class="text-sm font-semibold text-slate-700">Pourcentage cible</label>
+                                <span class="text-lg font-bold text-indigo-700" x-text="formatPercent(targetMentionShare)"></span>
+                            </div>
+                            <input id="mentionShare" type="range" min="0" max="100" step="1" value="90"
+                                x-model.number="targetMentionShare" @input="visibleCount = 12"
+                                :aria-valuetext="formatPercent(targetMentionShare)" aria-describedby="mentionShareHelp"
+                                class="block h-11 w-full accent-indigo-600">
+                            <p id="mentionShareHelp" class="text-xs leading-5 text-slate-600"
+                                x-text="targetMentionShare === 100
+                                    ? 'Aucun admis dont la mention est connue n’a une mention strictement supérieure à la vôtre.'
+                                    : 'Parmi les admis dont la mention est connue : ' + (targetMentionShare === 0 ? '' : 'environ ') + formatPercent(100 - targetMentionShare) + ' avec une mention strictement supérieure à la vôtre.'"></p>
                         </div>
                     </div>
                     <div class="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
@@ -104,8 +134,9 @@
                         <p>Ces chiffres décrivent les admis des sessions précédentes, pas vos chances personnelles. Ils ne tiennent pas compte de votre dossier ni des critères de la formation. Une faible part ou une donnée absente ne vous empêche pas de candidater.</p>
                     </div>
                     <p x-show="results.length === 0" class="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">Aucune formation ne correspond à ces mots-clés. Essayez des termes plus courts ou d'autres domaines.</p>
+                    <p x-show="results.length > 0 && filteredResults.length === 0" class="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">Aucune formation ne correspond à ce pourcentage cible. Ajustez le curseur ou désactivez le filtre.</p>
                     <div class="space-y-4">
-                        <template x-for="item in results.slice(0, visibleCount)" :key="item.row_id">
+                        <template x-for="item in filteredResults.slice(0, visibleCount)" :key="item.row_id">
                             <article class="break-words rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-200 hover:shadow-md sm:p-6">
                                 <div class="flex flex-wrap items-start justify-between gap-3">
                                     <div class="min-w-0">
@@ -142,28 +173,30 @@
                                 <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
                                     <p class="text-xs leading-5 text-slate-500">Part des mentions parmi les admis néo-bacheliers</p>
                                     <div class="flex flex-wrap items-center gap-x-4">
-                                        <a :href="'./index.html?formation=' + item.row_id" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center rounded-lg bg-indigo-50 px-3 text-sm font-bold text-indigo-700 hover:bg-indigo-100">Détails<span class="sr-only" x-text="' : ' + item.filiere + ' — ' + item.etab + ' (nouvel onglet)'"></span></a>
+                                        <button type="button" @click="openModal(item)" class="inline-flex min-h-11 items-center rounded-lg bg-indigo-50 px-3 text-sm font-bold text-indigo-700 hover:bg-indigo-100">Détails<span class="sr-only" x-text="' : ' + item.filiere + ' — ' + item.etab"></span></button>
                                         <a x-show="item.lien_parcoursup" :href="item.lien_parcoursup" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center text-sm font-bold text-indigo-700 hover:underline">Fiche Parcoursup ↗<span class="sr-only"> (nouvel onglet)</span></a>
                                     </div>
                                 </div>
                             </article>
                         </template>
                     </div>
-                    <button x-show="visibleCount < results.length" type="button" @click="visibleCount += 12" class="mt-6 w-full rounded-xl border border-indigo-200 bg-white px-4 py-3 text-sm font-bold text-indigo-700 hover:bg-indigo-50">Voir plus de formations</button>
+                    <button x-show="visibleCount < filteredResults.length" type="button" @click="visibleCount += 12" class="mt-6 w-full rounded-xl border border-indigo-200 bg-white px-4 py-3 text-sm font-bold text-indigo-700 hover:bg-indigo-50">Voir plus de formations</button>
                     <details class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 text-sm leading-6 text-slate-600">
                         <summary class="cursor-pointer font-bold text-slate-800">Comment sont proposées ces formations ?</summary>
-                        <p class="mt-3">Les mots-clés sont recherchés dans le nom et la catégorie des formations : un seul domaine correspondant suffit. Les formations avec des données disponibles pour votre mention et votre type de bac apparaissent d'abord. Le tri utilise ces deux parts ; seule celle des mentions est affichée.</p>
-                        <p class="mt-2">La part des mentions regroupe les admis néo-bacheliers ayant la mention choisie ou une mention inférieure. Cette part et le taux d'accès sont indisponibles pour moins de 10 admis au total. N/D signifie donnée indisponible.</p>
-                        <p class="mt-2">Le classement Explorer est le rang global par mentions. Il ne change pas selon votre profil et ne détermine pas l'ordre des résultats My Chance. NA indique moins de 10 admis ; N/D indique que le rang n'a pas pu être calculé.</p>
+                        <p class="mt-3">Les mots-clés sont recherchés dans le nom et la catégorie des formations : un seul domaine correspondant suffit. Par défaut, le tri utilise la moyenne des parts liées à votre mention et à votre type de bac ; seule celle des mentions est affichée. Vous pouvez aussi trier par rang ou par taux d’accès. Les données indisponibles restent en fin de liste.</p>
+                        <p class="mt-2">La part des mentions est calculée à partir des effectifs des admis néo-bacheliers dont la mention est connue. « Sans mention » est inclus. Le curseur cible cette part au point de pourcentage près, sauf aux extrémités 0 % et 100 %, qui doivent correspondre exactement. Cette part et le taux d'accès sont indisponibles pour moins de 10 admis au total. N/D signifie donnée indisponible.</p>
+                        <p class="mt-2">Le classement Explorer est le rang global par mentions. Il ne change pas selon votre profil. NA indique moins de 10 admis ; N/D indique que le rang n'a pas pu être calculé.</p>
                         <p class="mt-2">Le taux d'accès est global et ne correspond pas à une probabilité personnelle. Consultez la fiche officielle pour les attendus et les critères de chaque formation.</p>
                     </details>
                 </div>
             </section>
         </div>
     </main>
+    <div id="formation-details"></div>
     <script>
         function myChance() {
             return {
+                ...formationDetails(),
                 loading: true, error: '', formations: [], bac: '', mention: '', interestInput: '',
                 interests: [], suggestions: [
                     'Informatique', 'Ingénieur', 'Commerce', 'Santé', 'Droit', 'Arts', 'Sciences',
@@ -182,7 +215,8 @@
                 interestCodes: ['mpsi', 'mpci', 'mp2i', 'pcsi', 'ptsi', 'tsi', 'psi', 'mpi', 'bcpst', 'ats'],
                 mentionLabels: { sans: 'sans mention', ab: 'assez bien', b: 'bien', tb: 'très bien', tb_fel: 'très bien avec félicitations' },
                 mentionOrder: ['sans', 'ab', 'b', 'tb', 'tb_fel'],
-                searched: false, searchedBac: '', searchedMention: '', results: [], visibleCount: 12, formError: '',
+                searched: false, searchedBac: '', searchedMention: '', results: [], sortKey: 'profile', visibleCount: 12, formError: '',
+                filterByMentionShare: true, targetMentionShare: 90,
                 async init() {
                     try {
                         const response = await fetch('./data.json');
@@ -228,24 +262,30 @@
                 },
                 mentionsAtOrBelow(item, key) {
                     const index = this.mentionOrder.indexOf(key);
-                    if (index < 0) return null;
-                    const values = this.mentionOrder.slice(0, index + 1)
-                        .map(mention => this.indicator(item, 'mention', mention));
-                    return values.every(value => value != null)
-                        ? Math.min(100, values.reduce((sum, value) => sum + value, 0))
-                        : null;
+                    if (index < 0 || item.admis == null || item.admis < item.threshold_size) return null;
+                    const counts = this.mentionOrder.map(mention => item.mention_counts?.[mention]);
+                    if (!counts.every(count => Number.isSafeInteger(count) && count >= 0)) return null;
+                    const total = counts.reduce((sum, count) => sum + count, 0);
+                    if (total === 0) return null;
+                    const atOrBelow = counts.slice(0, index + 1).reduce((sum, count) => sum + count, 0);
+                    return (atOrBelow * 100) / total;
+                },
+                get filteredResults() {
+                    if (!this.filterByMentionShare) return this.results;
+                    const target = this.targetMentionShare;
+                    return this.results.filter(item => {
+                        const share = this.mentionsAtOrBelow(item, this.searchedMention);
+                        if (share == null) return false;
+                        if (target === 0 || target === 100) return share === target;
+                        return Math.round(share) === target;
+                    });
                 },
                 accessRate(item) {
-                    if (item.admis == null || item.admis < item.threshold_size) return null;
-                    const value = item.taux_acces;
+                    const value = this.accessRateValue(item);
                     return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
                 },
                 formatPercent(value) {
                     return value == null ? 'N/D' : value.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' %';
-                },
-                formatRank(item) {
-                    if (item.rang_mentions != null) return '#' + item.rang_mentions;
-                    return item.admis != null && item.admis < item.threshold_size ? 'NA' : 'N/D';
                 },
                 formatCount(value) {
                     return typeof value === 'number' && Number.isFinite(value) && value >= 0
@@ -266,23 +306,31 @@
                             ? this.interestAliases[normalized]
                             : [normalized];
                     });
+                    this.results = this.formations.filter(item => {
+                        const label = this.normalize((item.filiere || '') + ' ' + (item.filiere_groupe || ''));
+                        return terms.some(term => this.matchesInterestTerm(label, term));
+                    });
+                    this.sortResults(this.sortKey);
+                    this.searched = true;
+                },
+                sortResults(key) {
+                    this.sortKey = key;
                     const score = item => {
+                        if (key === 'rank') return item.rang_mentions == null ? null : -item.rang_mentions;
+                        if (key === 'access') return this.accessRate(item);
                         const mention = this.mentionsAtOrBelow(item, this.searchedMention);
                         const bac = this.indicator(item, 'bac', this.searchedBac);
                         return mention == null || bac == null ? null : (mention + bac) / 2;
                     };
-                    const matches = this.formations.filter(item => {
-                        const label = this.normalize((item.filiere || '') + ' ' + (item.filiere_groupe || ''));
-                        return terms.some(term => this.matchesInterestTerm(label, term));
-                    });
                     const collator = new Intl.Collator('fr');
-                    this.results = matches.map(item => ({ item, score: score(item) }))
-                        .sort((a, b) => (b.score ?? -1) - (a.score ?? -1)
+                    this.results = this.results.map(item => ({ item, score: score(item) }))
+                        .sort((a, b) => Number(a.score == null) - Number(b.score == null)
+                            || (b.score ?? 0) - (a.score ?? 0)
                             || collator.compare(a.item.filiere, b.item.filiere)
-                            || collator.compare(a.item.etab, b.item.etab))
+                            || collator.compare(a.item.etab, b.item.etab)
+                            || a.item.row_id - b.item.row_id)
                         .map(({ item }) => item);
                     this.visibleCount = 12;
-                    this.searched = true;
                 }
             };
         }
